@@ -1,6 +1,6 @@
 - [x] TASK-01: Bootstrap Next.js project with Tailwind + shadcn/ui
 - [x] TASK-02: Configure SQLite schema and connection
-- [ ] TASK-03: Build proxy API route `/api/proxy/[...path]`
+- [x] TASK-03: Build proxy API route `/api/proxy/[...path]`
 - [ ] TASK-04: Intercept and persist request metrics
 - [ ] TASK-05: Build `/api/metrics` aggregation endpoint
 - [ ] TASK-06: Frontend metrics polling hook
