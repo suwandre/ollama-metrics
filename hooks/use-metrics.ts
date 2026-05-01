@@ -22,6 +22,7 @@ export interface MetricsData {
     s500: number
   }[]
   statusDistribution: { status: string; count: number }[]
+  activeModels: { model: string }[]
 }
 
 export interface UseMetricsReturn {

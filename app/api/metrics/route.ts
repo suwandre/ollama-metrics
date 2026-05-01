@@ -87,6 +87,11 @@ export async function GET() {
       ORDER BY count DESC
     `).all() as { path: string; count: number; s200: number; s400: number; s500: number }[]
 
+    const activeModels = db.prepare(`
+      SELECT DISTINCT model FROM requests
+      WHERE model IS NOT NULL AND timestamp > datetime('now', '-24 hours')
+    `).all() as { model: string }[]
+
     const statusRows = db.prepare(`
       SELECT CASE
         WHEN status_code >= 200 AND status_code < 300 THEN '2xx'
@@ -124,6 +129,7 @@ export async function GET() {
         status: r.status,
         count: r.count,
       })),
+      activeModels: activeModels.map((r) => ({ model: r.model })),
     })
   } catch (error) {
     console.error("[metrics] aggregation error:", error)

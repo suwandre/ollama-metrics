@@ -3,6 +3,7 @@ import { FeedTable } from "@/components/feed-table"
 import { KpiCards } from "@/components/kpi-cards"
 import { LatencyByModel } from "@/components/latency-by-model"
 import { ModelBreakdown } from "@/components/model-breakdown"
+import { SystemSnapshot } from "@/components/system-snapshot"
 import { TokenStats } from "@/components/token-stats"
 import { useFeed } from "@/hooks/use-feed"
 import { useMetrics } from "@/hooks/use-metrics"
@@ -16,9 +17,7 @@ export default function Page() {
       <div className="mb-4 text-xs font-bold uppercase tracking-wider text-cyan-400/60">
         ollama metrics // live
       </div>
-      {metricsError && (
-        <div className="mb-4 text-red-500">Metrics error: {metricsError}</div>
-      )}
+      <SystemSnapshot data={metrics} error={metricsError} />
       {feedError && (
         <div className="mb-4 text-red-500">Feed error: {feedError}</div>
       )}
