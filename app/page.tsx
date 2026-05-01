@@ -1,18 +1,29 @@
 "use client"
 
+import { FeedTable } from "@/components/feed-table"
 import { KpiCards } from "@/components/kpi-cards"
+import { useFeed } from "@/hooks/use-feed"
 import { useMetrics } from "@/hooks/use-metrics"
 
 export default function Page() {
-  const { data, error } = useMetrics()
+  const { data: metrics, error: metricsError } = useMetrics()
+  const { data: feedRows, error: feedError } = useFeed()
 
   return (
     <div className="min-h-svh bg-black p-6 font-mono text-cyan-400">
       <div className="mb-4 text-xs font-bold uppercase tracking-wider text-cyan-400/60">
         ollama metrics // live
       </div>
-      {error && <div className="mb-4 text-red-500">Error: {error}</div>}
-      <KpiCards data={data} />
+      {metricsError && (
+        <div className="mb-4 text-red-500">Metrics error: {metricsError}</div>
+      )}
+      {feedError && (
+        <div className="mb-4 text-red-500">Feed error: {feedError}</div>
+      )}
+      <KpiCards data={metrics} />
+      <div className="mt-6">
+        <FeedTable rows={feedRows ?? []} />
+      </div>
     </div>
   )
 }

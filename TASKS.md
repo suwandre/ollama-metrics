@@ -4,8 +4,8 @@
 - [x] TASK-04: Intercept and persist request metrics
 - [x] TASK-05: Build `/api/metrics` aggregation endpoint
 - [x] TASK-06: Frontend metrics polling hook
-- [ ] TASK-07: Build KPI cards section
-- [ ] TASK-08: Build live request feed table
+- [x] TASK-07: Build KPI cards section
+- [x] TASK-08: Build live request feed table
 - [ ] TASK-09: Build model usage breakdown panel
 - [ ] TASK-10: Build latency by model panel
 - [ ] TASK-11: Build token generation stats panel

@@ -14,14 +14,16 @@ function persistMetrics(data: {
   durationLoadMs?: number;
   durationPromptMs?: number;
   durationEvalMs?: number;
-}) {
+  responsePreview?: string;
+})
   try {
     const stmt = db.prepare(`
       INSERT INTO requests (
         method, path, model, status_code, latency_ms,
         tokens_in, tokens_out, tokens_per_sec,
-        duration_load_ms, duration_prompt_ms, duration_eval_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        duration_load_ms, duration_prompt_ms, duration_eval_ms,
+        response_preview
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       data.method,
@@ -34,7 +36,8 @@ function persistMetrics(data: {
       data.tokensPerSec ?? null,
       data.durationLoadMs ?? null,
       data.durationPromptMs ?? null,
-      data.durationEvalMs ?? null
+      data.durationEvalMs ?? null,
+      data.responsePreview ?? null
     );
   } catch (err) {
     console.error("[metrics] failed to persist:", err);
@@ -132,6 +135,7 @@ async function proxy(
             : undefined,
         durationEvalMs:
           evalDurationNs ? Math.round(evalDurationNs / 1e6) : undefined,
+        responsePreview: bodyText.slice(0, 80),
       });
     } else {
       persistMetrics({
@@ -139,6 +143,7 @@ async function proxy(
         path: "/" + path,
         statusCode,
         latencyMs,
+        responsePreview: bodyText.slice(0, 80),
       });
     }
 

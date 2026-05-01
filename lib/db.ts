@@ -25,7 +25,8 @@ export function getDb(): Database.Database {
       duration_load_ms INTEGER,
       duration_prompt_ms INTEGER,
       duration_eval_ms INTEGER,
-      error_message TEXT
+      error_message TEXT,
+      response_preview TEXT
     )
   `)
 
