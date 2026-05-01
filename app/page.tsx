@@ -1,7 +1,6 @@
-"use client"
-
 import { FeedTable } from "@/components/feed-table"
 import { KpiCards } from "@/components/kpi-cards"
+import { LatencyByModel } from "@/components/latency-by-model"
 import { ModelBreakdown } from "@/components/model-breakdown"
 import { useFeed } from "@/hooks/use-feed"
 import { useMetrics } from "@/hooks/use-metrics"
@@ -24,6 +23,7 @@ export default function Page() {
       <KpiCards data={metrics} />
       <div className="mt-6 grid grid-cols-2 gap-4">
         <ModelBreakdown breakdown={metrics?.modelBreakdown} />
+        <LatencyByModel latency={metrics?.latencyByModel} />
       </div>
       <div className="mt-6">
         <FeedTable rows={feedRows ?? []} />

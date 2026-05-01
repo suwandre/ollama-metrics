@@ -7,7 +7,7 @@
 - [x] TASK-07: Build KPI cards section
 - [x] TASK-08: Build live request feed table
 - [x] TASK-09: Build model usage breakdown panel
-- [ ] TASK-10: Build latency by model panel
+- [x] TASK-10: Build latency by model panel
 - [ ] TASK-11: Build token generation stats panel
 - [ ] TASK-12: Build endpoint & status matrix panel
 - [ ] TASK-13: Build system snapshot header bar
