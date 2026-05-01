@@ -1,6 +1,73 @@
+import { db } from "@/lib/db";
+
 const OLLAMA_BASE = process.env.OLLAMA_BASE_URL || "http://localhost:11434";
 
-async function proxy(request: Request, { params }: { params: Promise<{ path?: string[] }> }) {
+function persistMetrics(data: {
+  method: string;
+  path: string;
+  statusCode: number;
+  latencyMs: number;
+  model?: string;
+  tokensIn?: number;
+  tokensOut?: number;
+  tokensPerSec?: number;
+  durationLoadMs?: number;
+  durationPromptMs?: number;
+  durationEvalMs?: number;
+}) {
+  try {
+    const stmt = db.prepare(`
+      INSERT INTO requests (
+        method, path, model, status_code, latency_ms,
+        tokens_in, tokens_out, tokens_per_sec,
+        duration_load_ms, duration_prompt_ms, duration_eval_ms
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    stmt.run(
+      data.method,
+      data.path,
+      data.model ?? null,
+      data.statusCode,
+      data.latencyMs,
+      data.tokensIn ?? null,
+      data.tokensOut ?? null,
+      data.tokensPerSec ?? null,
+      data.durationLoadMs ?? null,
+      data.durationPromptMs ?? null,
+      data.durationEvalMs ?? null
+    );
+  } catch (err) {
+    console.error("[metrics] failed to persist:", err);
+  }
+}
+
+function tryExtractMetrics(text: string): Record<string, unknown> | null {
+  try {
+    const json = JSON.parse(text);
+    if (json.model != null) return json;
+  } catch {
+    // Not plain JSON
+  }
+
+  const lines = text.trim().split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    try {
+      const json = JSON.parse(line);
+      if (json.model != null) return json;
+    } catch {
+      // ignore
+    }
+  }
+
+  return null;
+}
+
+async function proxy(
+  request: Request,
+  { params }: { params: Promise<{ path?: string[] }> }
+) {
   const { path: segments } = await params;
   const path = segments ? segments.join("/") : "";
 
@@ -14,6 +81,8 @@ async function proxy(request: Request, { params }: { params: Promise<{ path?: st
     headers[key] = value;
   });
 
+  const startTime = performance.now();
+
   try {
     console.log(`[proxy] ${request.method} ${url.toString()}`);
 
@@ -25,7 +94,55 @@ async function proxy(request: Request, { params }: { params: Promise<{ path?: st
       duplex: "half",
     });
 
-    return new Response(upstreamRes.body, {
+    const statusCode = upstreamRes.status;
+    const bodyBuffer = upstreamRes.body
+      ? await upstreamRes.arrayBuffer()
+      : null;
+    const bodyText = bodyBuffer ? new TextDecoder().decode(bodyBuffer) : "";
+
+    const json = tryExtractMetrics(bodyText);
+    const latencyMs = Math.round(performance.now() - startTime);
+
+    if (json) {
+      const evalCount = typeof json.eval_count === "number" ? json.eval_count : 0;
+      const promptEvalCount =
+        typeof json.prompt_eval_count === "number" ? json.prompt_eval_count : 0;
+      const evalDurationNs =
+        typeof json.eval_duration === "number" ? json.eval_duration : 0;
+
+      const tokensPerSec =
+        evalDurationNs > 0 ? evalCount / (evalDurationNs / 1e9) : 0;
+
+      persistMetrics({
+        method: request.method,
+        path: "/" + path,
+        statusCode,
+        latencyMs,
+        model: typeof json.model === "string" ? json.model : undefined,
+        tokensIn: promptEvalCount,
+        tokensOut: evalCount,
+        tokensPerSec: Math.round(tokensPerSec * 100) / 100,
+        durationLoadMs:
+          typeof json.load_duration === "number"
+            ? Math.round(json.load_duration / 1e6)
+            : undefined,
+        durationPromptMs:
+          typeof json.prompt_eval_duration === "number"
+            ? Math.round(json.prompt_eval_duration / 1e6)
+            : undefined,
+        durationEvalMs:
+          evalDurationNs ? Math.round(evalDurationNs / 1e6) : undefined,
+      });
+    } else {
+      persistMetrics({
+        method: request.method,
+        path: "/" + path,
+        statusCode,
+        latencyMs,
+      });
+    }
+
+    return new Response(bodyBuffer, {
       status: upstreamRes.status,
       statusText: upstreamRes.statusText,
       headers: upstreamRes.headers,
