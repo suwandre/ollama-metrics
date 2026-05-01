@@ -15,7 +15,7 @@ function persistMetrics(data: {
   durationPromptMs?: number;
   durationEvalMs?: number;
   responsePreview?: string;
-})
+}) {
   try {
     const stmt = db.prepare(`
       INSERT INTO requests (

@@ -2,6 +2,7 @@
 
 import { FeedTable } from "@/components/feed-table"
 import { KpiCards } from "@/components/kpi-cards"
+import { ModelBreakdown } from "@/components/model-breakdown"
 import { useFeed } from "@/hooks/use-feed"
 import { useMetrics } from "@/hooks/use-metrics"
 
@@ -21,6 +22,9 @@ export default function Page() {
         <div className="mb-4 text-red-500">Feed error: {feedError}</div>
       )}
       <KpiCards data={metrics} />
+      <div className="mt-6 grid grid-cols-2 gap-4">
+        <ModelBreakdown breakdown={metrics?.modelBreakdown} />
+      </div>
       <div className="mt-6">
         <FeedTable rows={feedRows ?? []} />
       </div>
