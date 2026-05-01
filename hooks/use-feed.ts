@@ -21,6 +21,9 @@ export interface UseFeedReturn {
   loading: boolean
   error: string | null
   refresh: () => void
+  lastUpdated: Date | null
+  isPolling: boolean
+  togglePolling: () => void
 }
 
 export function useFeed(intervalMs = 2000): UseFeedReturn {
@@ -28,6 +31,8 @@ export function useFeed(intervalMs = 2000): UseFeedReturn {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [isPolling, setIsPolling] = useState(true)
 
   const intervalRef = useRef<number | null>(null)
 
@@ -43,6 +48,7 @@ export function useFeed(intervalMs = 2000): UseFeedReturn {
       const json = (await res.json()) as FeedRow[]
       setData(json)
       setError(null)
+      setLastUpdated(new Date())
     } catch (err) {
       setError(err instanceof Error ? err.message : "Fetch failed")
     } finally {
@@ -51,19 +57,29 @@ export function useFeed(intervalMs = 2000): UseFeedReturn {
   }, [])
 
   useEffect(() => {
+    if (!isPolling) return
     fetchFeed()
-  }, [tick, fetchFeed])
+  }, [tick, isPolling, fetchFeed])
 
   useEffect(() => {
+    if (!isPolling) {
+      if (intervalRef.current !== null) {
+        clearInterval(intervalRef.current)
+        intervalRef.current = null
+      }
+      return
+    }
+
     intervalRef.current = window.setInterval(() => setTick((t) => t + 1), intervalMs)
     return () => {
       if (intervalRef.current !== null) {
         clearInterval(intervalRef.current)
       }
     }
-  }, [intervalMs])
+  }, [isPolling, intervalMs])
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
+  const togglePolling = useCallback(() => setIsPolling((p) => !p), [])
 
-  return { data, loading, error, refresh }
+  return { data, loading, error, refresh, lastUpdated, isPolling, togglePolling }
 }

@@ -11,5 +11,5 @@
 - [x] TASK-11: Build token generation stats panel
 - [x] TASK-12: Build endpoint & status matrix panel
 - [x] TASK-13: Build system snapshot header bar
-- [ ] TASK-14: Add refresh button + polling indicator
-- [ ] TASK-15: Implement terminal cyberpunk theme
+- [x] TASK-14: Add refresh button + polling indicator
+- [x] TASK-15: Implement terminal cyberpunk theme

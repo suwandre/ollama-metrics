@@ -30,6 +30,9 @@ export interface UseMetricsReturn {
   loading: boolean
   error: string | null
   refresh: () => void
+  lastUpdated: Date | null
+  isPolling: boolean
+  togglePolling: () => void
 }
 
 export function useMetrics(intervalMs = 5000): UseMetricsReturn {
@@ -37,6 +40,8 @@ export function useMetrics(intervalMs = 5000): UseMetricsReturn {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [isPolling, setIsPolling] = useState(true)
 
   const intervalRef = useRef<number | null>(null)
 
@@ -52,6 +57,7 @@ export function useMetrics(intervalMs = 5000): UseMetricsReturn {
       const json = (await res.json()) as MetricsData
       setData(json)
       setError(null)
+      setLastUpdated(new Date())
     } catch (err) {
       setError(err instanceof Error ? err.message : "Fetch failed")
     } finally {
@@ -60,10 +66,19 @@ export function useMetrics(intervalMs = 5000): UseMetricsReturn {
   }, [])
 
   useEffect(() => {
+    if (!isPolling) return
     fetchMetrics()
-  }, [tick, fetchMetrics])
+  }, [tick, isPolling, fetchMetrics])
 
   useEffect(() => {
+    if (!isPolling) {
+      if (intervalRef.current !== null) {
+        clearInterval(intervalRef.current)
+        intervalRef.current = null
+      }
+      return
+    }
+
     intervalRef.current = window.setInterval(
       () => setTick((t) => t + 1),
       intervalMs
@@ -73,9 +88,10 @@ export function useMetrics(intervalMs = 5000): UseMetricsReturn {
         clearInterval(intervalRef.current)
       }
     }
-  }, [intervalMs])
+  }, [isPolling, intervalMs])
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
+  const togglePolling = useCallback(() => setIsPolling((p) => !p), [])
 
-  return { data, loading, error, refresh }
+  return { data, loading, error, refresh, lastUpdated, isPolling, togglePolling }
 }

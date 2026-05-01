@@ -18,14 +18,14 @@ function StatRow({
   const display = value == null ? "-" : value
 
   return (
-    <div className="flex items-baseline justify-between border-b border-cyan-400/20 py-2 last:border-b-0">
-      <span className="text-xs uppercase tracking-wider text-cyan-400/70">
+    <div className="flex items-baseline justify-between border-b border-[#00f0ff]/20 py-2 last:border-b-0">
+      <span className="text-xs uppercase tracking-wider text-[#00f0ff]/50">
         {label}
       </span>
-      <span className="text-sm text-cyan-400">
+      <span className="text-sm text-[#00f0ff]">
         {display}
         {value != null && (
-          <span className="ml-1 text-xs text-cyan-400/60">{unit}</span>
+          <span className="ml-1 text-xs text-[#00f0ff]/50">{unit}</span>
         )}
       </span>
     </div>
@@ -34,8 +34,8 @@ function StatRow({
 
 export function TokenStats({ data }: { data: MetricsData | null }) {
   return (
-    <div className="border border-cyan-400 bg-black p-4 font-mono">
-      <div className="mb-3 text-xs font-bold uppercase tracking-wider text-cyan-400/60">
+    <div className="border border-[#00f0ff] bg-[#050505] p-4 font-mono">
+      <div className="mb-3 text-xs font-bold uppercase tracking-wider text-[#00f0ff]/50">
         Token Generation
       </div>
       <StatRow label="Avg Tokens / Req" value={data?.avgTokensPerRequest} unit="" />
@@ -45,7 +45,7 @@ export function TokenStats({ data }: { data: MetricsData | null }) {
         value={
           data == null
             ? null
-            : data.avgTokensPerRequest * data.totalRequests
+            : (data.avgTokensPerRequest ?? 0) * (data.totalRequests ?? 0)
         }
         unit=""
       />

@@ -10,14 +10,14 @@ function KpiCard({ label, value, unit }: KpiCardProps) {
   const display = value == null ? "-" : value
 
   return (
-    <div className="border border-cyan-400 bg-black p-4 font-mono">
-      <div className="mb-1 text-xs uppercase tracking-wider text-cyan-400/70">
+    <div className="border border-[#00f0ff]/30 bg-[#050505] p-4 font-mono">
+      <div className="mb-1 text-xs uppercase tracking-wider text-[#00f0ff]/60">
         {label}
       </div>
-      <div className="text-2xl text-cyan-400">
+      <div className="text-2xl text-[#00f0ff]">
         {display}
         {value != null && (
-          <span className="ml-1 text-sm text-cyan-400/60">{unit}</span>
+          <span className="ml-1 text-sm text-[#00f0ff]/50">{unit}</span>
         )}
       </div>
     </div>

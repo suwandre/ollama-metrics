@@ -16,28 +16,28 @@ function fmtNum(n: number | null): string {
 }
 
 function StatusBadge({ code }: { code: number | null }) {
-  if (code == null) return <span className="text-cyan-400/50">-</span>
+  if (code == null) return <span className="text-[#00f0ff]/40">-</span>
 
   const color =
     code >= 200 && code < 300
-      ? "text-emerald-400"
+      ? "text-[#00ff66]"
       : code >= 400
-        ? "text-red-400"
-        : "text-yellow-400"
+        ? "text-[#ff3333]"
+        : "text-[#ffcc00]"
 
   return <span className={`font-bold ${color}`}>{code}</span>
 }
 
 export function FeedTable({ rows }: FeedTableProps) {
   return (
-    <div className="border border-cyan-400/30 overflow-hidden">
-      <div className="border-b border-cyan-400/30 bg-cyan-400/5 px-4 py-2 text-xs font-bold uppercase tracking-wider text-cyan-400/80">
+    <div className="border border-[#00f0ff]/30 overflow-hidden">
+      <div className="border-b border-[#00f0ff]/30 bg-[#00f0ff]/5 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#00f0ff]/70">
         Live Request Feed
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-cyan-400/20 text-xs uppercase tracking-wider text-cyan-400/60">
+            <tr className="border-b border-[#00f0ff]/20 text-xs uppercase tracking-wider text-[#00f0ff]/50">
               <th className="whitespace-nowrap px-3 py-2">Time</th>
               <th className="whitespace-nowrap px-3 py-2">Model</th>
               <th className="whitespace-nowrap px-3 py-2">Endpoint</th>
@@ -56,7 +56,7 @@ export function FeedTable({ rows }: FeedTableProps) {
               <tr>
                 <td
                   colSpan={11}
-                  className="px-3 py-8 text-center text-cyan-400/40"
+                  className="px-3 py-8 text-center text-[#00f0ff]/30"
                 >
                   No requests yet
                 </td>
@@ -65,39 +65,39 @@ export function FeedTable({ rows }: FeedTableProps) {
             {rows.map((r) => (
               <tr
                 key={r.id}
-                className="border-b border-cyan-400/10 transition-colors hover:bg-cyan-400/5"
+                className="border-b border-[#00f0ff]/10 transition-colors hover:bg-[#00f0ff]/5"
               >
-                <td className="whitespace-nowrap px-3 py-2 text-cyan-400/80">
+                <td className="whitespace-nowrap px-3 py-2 text-[#00f0ff]/70">
                   {fmtTime(r.timestamp)}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-cyan-300">
+                <td className="whitespace-nowrap px-3 py-2 text-[#00f0ff]/80">
                   {r.model ?? "-"}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-cyan-400/80">
+                <td className="whitespace-nowrap px-3 py-2 text-[#00f0ff]/70">
                   {r.method} {r.path}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[#00f0ff]/80">
                   {fmtNum(r.latency_ms)}ms
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[#00f0ff]/80">
                   {fmtNum(r.tokens_out)}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[#00f0ff]/80">
                   {fmtNum(r.tokens_per_sec)}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[#00f0ff]/80">
                   {fmtNum(r.duration_load_ms)}ms
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[#00f0ff]/80">
                   {fmtNum(r.duration_prompt_ms)}ms
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[#00f0ff]/80">
                   {fmtNum(r.duration_eval_ms)}ms
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   <StatusBadge code={r.status_code} />
                 </td>
-                <td className="max-w-[200px] truncate px-3 py-2 text-cyan-400/50">
+                <td className="max-w-[200px] truncate px-3 py-2 text-[#556677]">
                   {r.response_preview ?? "-"}
                 </td>
               </tr>
