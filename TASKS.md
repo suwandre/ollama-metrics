@@ -2,8 +2,8 @@
 - [x] TASK-02: Configure SQLite schema and connection
 - [x] TASK-03: Build proxy API route `/api/proxy/[...path]`
 - [x] TASK-04: Intercept and persist request metrics
-- [ ] TASK-05: Build `/api/metrics` aggregation endpoint
-- [ ] TASK-06: Frontend metrics polling hook
+- [x] TASK-05: Build `/api/metrics` aggregation endpoint
+- [x] TASK-06: Frontend metrics polling hook
 - [ ] TASK-07: Build KPI cards section
 - [ ] TASK-08: Build live request feed table
 - [ ] TASK-09: Build model usage breakdown panel
