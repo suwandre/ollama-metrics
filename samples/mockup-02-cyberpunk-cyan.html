@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ollama-metrics // cyanProtocol</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --cyan: #00f0ff;
+  --cyan-dim: #008899;
+  --cyan-glow: rgba(0, 240, 255, 0.15);
+  --magenta: #ff00aa;
+  --magenta-dim: #aa0077;
+  --bg: #06080c;
+  --bg-panel: #0a0e14;
+  --bg-alt: #0e1218;
+  --border: #1a2230;
+  --border-glow: #0a3a44;
+  --text: #a0c0cc;
+  --text-dim: #4a6070;
+  --ok: #00ff88;
+  --err: #ff3366;
+  --warn: #ffcc00;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 6px;
+}
+
+/* subtle grid bg */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-image:
+    linear-gradient(rgba(0,240,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,240,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.shell { position: relative; z-index: 1; max-width: 1700px; margin: 0 auto; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+
+.logo {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cyan);
+  text-shadow: 0 0 10px var(--cyan-glow);
+  letter-spacing: 3px;
+}
+
+.logo span { color: var(--magenta); }
+
+.topbar-stats {
+  display: flex;
+  gap: 20px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.topbar-stats .val { color: var(--text); }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.pill-live {
+  background: rgba(0, 255, 136, 0.15);
+  color: var(--ok);
+  border: 1px solid rgba(0, 255, 136, 0.3);
+}
+
+.pill-live::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* KPI cards */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.kpi-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--cyan);
+  padding: 10px 12px;
+}
+
+.kpi-card:nth-child(2) { border-top-color: var(--ok); }
+.kpi-card:nth-child(3) { border-top-color: var(--warn); }
+.kpi-card:nth-child(4) { border-top-color: var(--magenta); }
+.kpi-card:nth-child(5) { border-top-color: var(--cyan); }
+
+.kpi-label {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.kpi-num {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--cyan);
+  text-shadow: 0 0 8px var(--cyan-glow);
+}
+
+.kpi-card:nth-child(4) .kpi-num { color: var(--magenta); text-shadow: 0 0 8px rgba(255,0,170,0.3); }
+.kpi-card:nth-child(2) .kpi-num { color: var(--ok); text-shadow: 0 0 8px rgba(0,255,136,0.3); }
+
+.kpi-delta { font-size: 10px; color: var(--text-dim); }
+.kpi-delta.up { color: var(--ok); }
+.kpi-delta.down { color: var(--err); }
+
+/* panels */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+  overflow: hidden;
+}
+
+.panel-hdr {
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--border);
+  padding: 4px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+}
+
+.panel-hdr .accent { color: var(--cyan); }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; }
+th {
+  text-align: left;
+  padding: 5px 8px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-alt);
+  font-weight: 500;
+}
+td {
+  padding: 4px 8px;
+  font-size: 11px;
+  border-bottom: 1px solid rgba(26,34,48,0.5);
+}
+tr:hover td { background: rgba(0, 240, 255, 0.04); }
+
+/* inline sparkline via text */
+.spark { color: var(--cyan-dim); font-size: 10px; letter-spacing: -1px; }
+
+.badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 500;
+}
+.badge-ok { background: rgba(0,255,136,0.15); color: var(--ok); }
+.badge-err { background: rgba(255,51,102,0.15); color: var(--err); }
+.badge-warn { background: rgba(255,204,0,0.15); color: var(--warn); }
+
+.bar-outer {
+  height: 6px;
+  background: var(--bg);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+.bar-inner {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--cyan-dim), var(--cyan));
+}
+.bar-inner.magenta { background: linear-gradient(90deg, var(--magenta-dim), var(--magenta)); }
+
+.layout-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.layout-3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6px; }
+
+.resp-cell {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+.matrix-table { border-collapse: collapse; }
+.matrix-table th, .matrix-table td {
+  padding: 5px 10px;
+  font-size: 10px;
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.matrix-table th { background: var(--bg-alt); color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.matrix-table td.ok-cell { color: var(--ok); background: rgba(0,255,136,0.06); }
+.matrix-table td.err-cell { color: var(--err); background: rgba(255,51,102,0.06); }
+
+.log-entry {
+  padding: 3px 8px;
+  font-size: 10px;
+  border-bottom: 1px solid rgba(26,34,48,0.3);
+}
+
+.log-entry:hover { background: rgba(0,240,255,0.03); }
+.log-ts { color: var(--text-dim); }
+.log-info { color: var(--ok); }
+.log-warn { color: var(--warn); }
+.log-err { color: var(--err); }
+
+.sys-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.sys-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+}
+
+.sys-label { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: var(--text-dim); }
+.sys-val { font-size: 16px; font-weight: 600; color: var(--cyan); }
+.sys-bar { margin-top: 4px; }
+
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--text-dim);
+  margin-bottom: 2px;
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- topbar -->
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="logo">⌡ ollama<span>-metrics</span></div>
+      <span class="pill pill-live">live</span>
+    </div>
+    <div class="topbar-stats">
+      <span>v0.3.1</span>
+      <span>uptime <span class="val">14d 6h</span></span>
+      <span id="clock" class="val"></span>
+    </div>
+  </div>
+
+  <!-- system resources row -->
+  <div class="sys-row">
+    <div class="sys-card">
+      <div class="sys-label">GPU Memory</div>
+      <div class="sys-val">18.2 / 24 GB</div>
+      <div class="sys-bar">
+        <div class="progress-label"><span>75.8%</span><span>VRAM</span></div>
+        <div class="bar-outer"><div class="bar-inner" style="width:75.8%"></div></div>
+      </div>
+    </div>
+    <div class="sys-card">
+      <div class="sys-label">CPU Usage</div>
+      <div class="sys-val">34%</div>
+      <div class="sys-bar">
+        <div class="progress-label"><span>8 cores</span><span>load avg: 2.4</span></div>
+        <div class="bar-outer"><div class="bar-inner magenta" style="width:34%"></div></div>
+      </div>
+    </div>
+    <div class="sys-card">
+      <div class="sys-label">RAM</div>
+      <div class="sys-val">12.4 / 32 GB</div>
+      <div class="sys-bar">
+        <div class="progress-label"><span>38.7%</span><span>4 models loaded</span></div>
+        <div class="bar-outer"><div class="bar-inner" style="width:38.7%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI strip -->
+  <div class="kpi-strip">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Requests</div>
+      <div class="kpi-num">24,891</div>
+      <div class="kpi-delta up">↑ +5.2% vs yesterday</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Success Rate</div>
+      <div class="kpi-num">98.7%</div>
+      <div class="kpi-delta up">↑ 0.3%</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg Latency</div>
+      <div class="kpi-num">1.84s</div>
+      <div class="kpi-delta down">↑ +120ms</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Active Now</div>
+      <div class="kpi-num">7</div>
+      <div class="kpi-delta">concurrency: 4</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Tokens/Req</div>
+      <div class="kpi-num">847</div>
+      <div class="kpi-delta">in:214 out:633</div>
+    </div>
+  </div>
+
+  <!-- request feed -->
+  <div class="panel">
+    <div class="panel-hdr">
+      <span><span class="accent">◆</span> request feed</span>
+      <span>7 active / 24,891 total</span>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th><th>Model</th><th>Endpoint</th><th>Latency</th>
+          <th>Tokens (out)</th><th>tok/s</th><th>Load</th><th>Prompt</th>
+          <th>Eval</th><th>Status</th><th>Response</th>
+        </tr>
+      </thead>
+      <tbody id="feed-body"></tbody>
+    </table>
+    </div>
+  </div>
+
+  <!-- mid row: 3 cols -->
+  <div class="layout-3">
+    <div class="panel">
+      <div class="panel-hdr"><span><span class="accent">◆</span> model usage</span><span>last 24h</span></div>
+      <table>
+        <thead><tr><th>Model</th><th>Calls</th><th>Share</th><th>Bar</th></tr></thead>
+        <tbody id="usage-body"></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="panel-hdr"><span><span class="accent">◆</span> latency</span><span>p95</span></div>
+      <table>
+        <thead><tr><th>Model</th><th>p50</th><th>p95</th><th>p99</th></tr></thead>
+        <tbody id="lat-body"></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="panel-hdr"><span><span class="accent">◆</span> tok/s</span><span>generation</span></div>
+      <table>
+        <thead><tr><th>Model</th><th>Avg</th><th>Peak</th><th>Total</th></tr></thead>
+        <tbody id="tok-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- bottom row -->
+  <div class="layout-2">
+    <div class="panel">
+      <div class="panel-hdr"><span><span class="accent">◆</span> endpoint × status</span></div>
+      <table class="matrix-table" id="matrix"></table>
+    </div>
+    <div class="panel">
+      <div class="panel-hdr"><span><span class="accent">◆</span> logs</span><span>tail</span></div>
+      <div id="logs" style="max-height:180px;overflow-y:auto"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const clock = () => {
+  document.getElementById('clock').textContent = new Date().toISOString().replace('T',' ').slice(0,19);
+};
+clock(); setInterval(clock, 1000);
+
+const M = ['llama3:70b','codellama:34b','mistral:7b','qwen2:72b','deepseek-coder:33b','gemma2:9b'];
+const E = ['/api/generate','/api/chat','/api/embeddings','/api/pull'];
+const S = ['200','200','200','200','200','200','200','429','500','408'];
+const R = [
+  'The quick brown fox jumps over...',
+  'def fibonacci(n):\n    a, b = 0...',
+  'Based on the analysis, the key...',
+  '```python\nimport numpy as np\n...',
+  'The answer is 42. To elaborate...',
+  'Certainly! Here is the implement...',
+];
+
+let fh = '';
+for (let i = 0; i < 10; i++) {
+  const m = M[~~(Math.random()*M.length)];
+  const e = E[~~(Math.random()*E.length)];
+  const s = S[~~(Math.random()*S.length)];
+  const out = 200+~~(Math.random()*800);
+  const tps = (20+Math.random()*60).toFixed(1);
+  const ld = ~~(Math.random()*300);
+  const pm = ~~(Math.random()*200);
+  const ev = ~~(Math.random()*3000);
+  const lat = ld+pm+ev;
+  const tc = s==='200'?'badge-ok':s==='429'?'badge-warn':'badge-err';
+  const h = 14-i, mn = 32-i*3;
+  fh += `<tr>
+    <td>${String(h).padStart(2,'0')}:${String(Math.abs(mn%60)).padStart(2,'0')}:${String(~~(Math.random()*60)).padStart(2,'0')}</td>
+    <td>${m}</td><td>${e}</td>
+    <td>${lat>=1000?(lat/1000).toFixed(2)+'s':lat+'ms'}</td>
+    <td>${out}</td><td>${tps}</td><td>${ld}ms</td><td>${pm}ms</td><td>${ev}ms</td>
+    <td><span class="badge ${tc}">${s}</span></td>
+    <td class="resp-cell">${R[~~(Math.random()*R.length)]}</td></tr>`;
+}
+document.getElementById('feed-body').innerHTML = fh;
+
+// model usage
+const MU = [
+  {m:'llama3:70b',c:8421,p:34},{m:'qwen2:72b',c:6104,p:25},
+  {m:'codellama:34b',c:4032,p:16},{m:'deepseek-coder:33b',c:2891,p:12},
+  {m:'mistral:7b',c:2110,p:8},{m:'gemma2:9b',c:1333,p:5},
+];
+document.getElementById('usage-body').innerHTML = MU.map(x =>
+  `<tr><td>${x.m}</td><td>${x.c.toLocaleString()}</td><td>${x.p}%</td>
+  <td><div class="bar-outer" style="width:80px"><div class="bar-inner" style="width:${x.p}%"></div></div></td></tr>`
+).join('');
+
+// latency
+const LD = [
+  {m:'llama3:70b',p50:1840,p95:4200,p99:12300},
+  {m:'qwen2:72b',p50:2100,p95:5100,p99:14200},
+  {m:'codellama:34b',p50:980,p95:2800,p99:7600},
+  {m:'deepseek-coder:33b',p50:920,p95:2600,p99:7100},
+  {m:'mistral:7b',p50:410,p95:1200,p99:3400},
+  {m:'gemma2:9b',p50:530,p95:1400,p99:3800},
+];
+const fm = v => v>=1000?(v/1000).toFixed(1)+'s':v+'ms';
+document.getElementById('lat-body').innerHTML = LD.map(x =>
+  `<tr><td>${x.m}</td><td>${fm(x.p50)}</td><td>${fm(x.p95)}</td><td>${fm(x.p99)}</td></tr>`
+).join('');
+
+// tok/s
+const TD = [
+  {m:'llama3:70b',a:42.3,p:68.1,t:'4.2M'},
+  {m:'qwen2:72b',a:38.7,p:61.4,t:'3.1M'},
+  {m:'codellama:34b',a:55.2,p:82.0,t:'1.9M'},
+  {m:'deepseek-coder:33b',a:51.8,p:79.3,t:'1.4M'},
+  {m:'mistral:7b',a:72.4,p:104.2,t:'890K'},
+  {m:'gemma2:9b',a:64.1,p:91.7,t:'620K'},
+];
+document.getElementById('tok-body').innerHTML = TD.map(x =>
+  `<tr><td>${x.m}</td><td>${x.a}</td><td>${x.p}</td><td>${x.t}</td></tr>`
+).join('');
+
+// matrix
+const ME = ['/generate','/chat','/embeddings','/pull'];
+const MS = ['200','429','500','408'];
+const MD = [[14200,180,42,8],[8400,95,28,3],[2100,22,5,0],[190,26,248,0]];
+let mh = '<thead><tr><th></th>'+MS.map(s=>`<th>${s}</th>`).join('')+'</tr></thead><tbody>';
+MD.forEach(r => {
+  mh += `<tr><td style="text-align:left;color:var(--text)">${r[0]??ME[0]}</td>`;
+  // fix: first element is a number (count) not endpoint name
+});
+// redo properly
+mh = '<thead><tr><th></th>'+MS.map(s=>`<th>${s}</th>`).join('')+'</tr></thead><tbody>';
+const endpoints2 = ['/generate','/chat','/embeddings','/pull'];
+const matrix2 = [
+  ['/generate',14200,180,42,8],
+  ['/chat',8400,95,28,3],
+  ['/embeddings',2100,22,5,0],
+  ['/pull',190,26,248,0],
+];
+matrix2.forEach(row => {
+  mh += `<tr><td style="text-align:left;color:var(--text)">${row[0]}</td>`;
+  for (let i = 1; i < row.length; i++) {
+    const cls = MS[i-1]==='200'?'ok-cell':(row[i]>50?'err-cell':'');
+    mh += `<td class="${cls}">${row[i].toLocaleString()}</td>`;
+  }
+  mh += '</tr>';
+});
+mh += '</tbody>';
+document.getElementById('matrix').innerHTML = mh;
+
+// logs
+const logs = [
+  {t:'14:32:01',l:'INFO',m:'model llama3:70b loaded in 3.2s (4.1GB VRAM)'},
+  {t:'14:31:44',l:'INFO',m:'request /api/chat → 200 (1.84s) tokens: 412/891'},
+  {t:'14:31:22',l:'WARN',m:'rate limit triggered for 192.168.1.42 (429)'},
+  {t:'14:30:58',l:'INFO',m:'model qwen2:72b evicted from cache (LRU)'},
+  {t:'14:30:33',l:'INFO',m:'GPU memory: 18.2/24.0 GB used (75.8%)'},
+  {t:'14:30:01',l:'WARN',m:'request timeout after 120s (model: codellama:34b)'},
+  {t:'14:29:48',l:'INFO',m:'model deepseek-coder:33b loaded in 2.8s'},
+  {t:'14:29:10',l:'ERR',m:'model mistral:7b inference failed: OOM'},
+  {t:'14:28:55',l:'INFO',m:'healthcheck: all endpoints OK'},
+  {t:'14:28:30',l:'INFO',m:'GC collected 124MB, heap now 892MB'},
+];
+document.getElementById('logs').innerHTML = logs.map(l =>
+  `<div class="log-entry"><span class="log-ts">${l.t}</span> <span class="log-${l.l.toLowerCase()}">[${l.l}]</span> ${l.m}</div>`
+).join('');
+</script>
+</body>
+</html>

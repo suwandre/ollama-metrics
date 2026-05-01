@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OLLAMA-METRICS // MONO</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+  --white: #e8e8e8;
+  --mid: #888888;
+  --dim: #555555;
+  --dark: #333333;
+  --bg: #0a0a0a;
+  --panel: #111111;
+  --border: #2a2a2a;
+  --accent: #ffffff;
+  --ok: #aaaaaa;
+  --err: #666666;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--white);
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  padding: 0;
+}
+
+.mono { font-family: 'Space Mono', monospace; }
+
+.topline {
+  border-bottom: 3px solid var(--white);
+  padding: 10px 16px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.topline-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  text-transform: uppercase;
+}
+
+.topline-meta {
+  font-size: 10px;
+  color: var(--dim);
+  letter-spacing: 2px;
+}
+
+.topline-meta .now { color: var(--mid); }
+
+.content { padding: 12px 16px; }
+
+/* KPI row */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border: 2px solid var(--white);
+  margin-bottom: 16px;
+}
+
+.kpi {
+  padding: 14px 14px 10px;
+  border-right: 1px solid var(--border);
+}
+.kpi:last-child { border-right: none; }
+
+.kpi-key {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  color: var(--dim);
+  margin-bottom: 4px;
+}
+
+.kpi-val {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.kpi-sub {
+  font-size: 9px;
+  color: var(--dim);
+  margin-top: 4px;
+  letter-spacing: 1px;
+}
+
+/* sections */
+.section {
+  border: 2px solid var(--white);
+  margin-bottom: 16px;
+}
+
+.section-hdr {
+  border-bottom: 2px solid var(--white);
+  padding: 6px 12px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  color: var(--mid);
+}
+
+.section-hdr .tag { color: var(--white); }
+
+table { width: 100%; border-collapse: collapse; }
+
+th {
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--dim);
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+}
+
+td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.num { font-variant-numeric: tabular-nums; }
+
+.half { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.third { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+
+/* progress bars in monochrome */
+.progress {
+  height: 8px;
+  background: var(--bg);
+  border: 1px solid var(--dark);
+  position: relative;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--mid);
+}
+
+.progress-fill.full { background: var(--white); }
+
+.status-ok { /* nothing special */ }
+.status-err { color: var(--dim); text-decoration: line-through; }
+
+.response-cell {
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dim);
+}
+
+/* matrix */
+.matrix { border-collapse: collapse; }
+.matrix th, .matrix td {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  text-align: center;
+  font-size: 11px;
+}
+.matrix th { font-size: 9px; letter-spacing: 2px; color: var(--dim); }
+.matrix td.zero { color: var(--dark); }
+.matrix td.big { font-weight: 700; }
+
+.log-line {
+  padding: 3px 12px;
+  font-size: 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--dim);
+}
+
+.log-line:last-child { border-bottom: none; }
+.log-line .ts { color: var(--mid); }
+.log-line .lvl { color: var(--white); font-weight: 700; }
+
+.sysbar-row {
+  display: grid;
+  grid-template-columns: 100px 1fr 60px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sysbar-row:last-child { border-bottom: none; }
+.sysbar-label { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: var(--dim); }
+.sysbar-val { font-size: 10px; color: var(--mid); text-align: right; }
+</style>
+</head>
+<body>
+
+<div class="topline">
+  <div class="topline-title">ollama-metrics</div>
+  <div class="topline-meta">
+    v0.3.1 &mdash; <span class="now" id="clock"></span> &mdash; online
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- KPIs -->
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-key">Total Requests</div>
+      <div class="kpi-val num">24,891</div>
+      <div class="kpi-sub">+1,247 TODAY</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-key">Success Rate</div>
+      <div class="kpi-val num">98.7%</div>
+      <div class="kpi-sub">323 FAILURES</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-key">Avg Latency</div>
+      <div class="kpi-val num">1.84s</div>
+      <div class="kpi-sub">p99: 12.3s</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-key">Active Now</div>
+      <div class="kpi-val num">7</div>
+      <div class="kpi-sub">CONCURRENCY: 4</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-key">Tokens/Req</div>
+      <div class="kpi-val num">847</div>
+      <div class="kpi-sub">IN:214 OUT:633</div>
+    </div>
+  </div>
+
+  <!-- live feed -->
+  <div class="section">
+    <div class="section-hdr">
+      <span><span class="tag">//</span> request feed</span>
+      <span>7 active / 24,891 total</span>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th><th>Model</th><th>Endpoint</th><th>Latency</th>
+          <th>Tokens</th><th>tok/s</th><th>Load</th><th>Prompt</th>
+          <th>Eval</th><th>Status</th><th>Response</th>
+        </tr>
+      </thead>
+      <tbody id="feed"></tbody>
+    </table>
+    </div>
+  </div>
+
+  <!-- 3 col: model usage / latency / tok gen -->
+  <div class="third">
+    <div class="section">
+      <div class="section-hdr"><span><span class="tag">//</span> model usage</span><span>last 24h</span></div>
+      <table>
+        <thead><tr><th>Model</th><th>Calls</th><th>Share</th><th></th></tr></thead>
+        <tbody id="usage"></tbody>
+      </table>
+    </div>
+    <div class="section">
+      <div class="section-hdr"><span><span class="tag">//</span> latency</span><span>p50 / p95 / p99</span></div>
+      <table>
+        <thead><tr><th>Model</th><th>p50</th><th>p95</th><th>p99</th></tr></thead>
+        <tbody id="latency"></tbody>
+      </table>
+    </div>
+    <div class="section">
+      <div class="section-hdr"><span><span class="tag">//</span> tokens</span><span>generation</span></div>
+      <table>
+        <thead><tr><th>Model</th><th>Avg</th><th>Peak</th><th>Total</th></tr></thead>
+        <tbody id="tokens"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- bottom: matrix + logs -->
+  <div class="half">
+    <div class="section">
+      <div class="section-hdr"><span><span class="tag">//</span> endpoint × status</span></div>
+      <table class="matrix" id="matrix"></table>
+    </div>
+    <div>
+      <div class="section" style="margin-bottom:16px">
+        <div class="section-hdr"><span><span class="tag">//</span> system</span></div>
+        <div id="sys"></div>
+      </div>
+      <div class="section">
+        <div class="section-hdr"><span><span class="tag">//</span> logs</span><span>tail</span></div>
+        <div id="logs"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// clock
+const clockEl = document.getElementById('clock');
+const tick = () => { clockEl.textContent = new Date().toISOString().replace('T',' ').slice(0,19); };
+tick(); setInterval(tick, 1000);
+
+// constants
+const M = ['llama3:70b','codellama:34b','mistral:7b','qwen2:72b','deepseek-coder:33b','gemma2:9b'];
+const E = ['/api/generate','/api/chat','/api/embeddings','/api/pull'];
+const ST = ['200','200','200','200','200','200','200','429','500','408'];
+const RP = [
+  'The quick brown fox jumps over...',
+  'def fibonacci(n):\n    a, b = 0...',
+  'Based on the analysis, the key...',
+  '```python\nimport numpy as np\n...',
+  'The answer is 42. To elaborate...',
+  'Certainly! Here is the implement...',
+];
+
+// feed
+let fh = '';
+for (let i = 0; i < 10; i++) {
+  const m = M[~~(Math.random()*M.length)];
+  const e = E[~~(Math.random()*E.length)];
+  const s = ST[~~(Math.random()*ST.length)];
+  const out = 200+~~(Math.random()*800);
+  const tps = (20+Math.random()*60).toFixed(1);
+  const ld = ~~(Math.random()*300);
+  const pm = ~~(Math.random()*200);
+  const ev = ~~(Math.random()*3000);
+  const lat = ld+pm+ev;
+  const h = 14-i, mn = Math.abs(32-i*3)%60;
+  fh += `<tr>
+    <td class="num">${String(h).padStart(2,'0')}:${String(mn).padStart(2,'0')}:${String(~~(Math.random()*60)).padStart(2,'0')}</td>
+    <td>${m}</td><td>${e}</td>
+    <td class="num">${lat>=1000?(lat/1000).toFixed(2)+'s':lat+'ms'}</td>
+    <td class="num">${out}</td><td class="num">${tps}</td>
+    <td class="num">${ld}ms</td><td class="num">${pm}ms</td><td class="num">${ev}ms</td>
+    <td>${s}</td>
+    <td class="response-cell">${RP[~~(Math.random()*RP.length)]}</td></tr>`;
+}
+document.getElementById('feed').innerHTML = fh;
+
+// model usage
+const MU = [
+  {m:'llama3:70b',c:8421,p:34},{m:'qwen2:72b',c:6104,p:25},
+  {m:'codellama:34b',c:4032,p:16},{m:'deepseek-coder:33b',c:2891,p:12},
+  {m:'mistral:7b',c:2110,p:8},{m:'gemma2:9b',c:1333,p:5},
+];
+document.getElementById('usage').innerHTML = MU.map(x =>
+  `<tr><td>${x.m}</td><td class="num">${x.c.toLocaleString()}</td>
+  <td class="num">${x.p}%</td>
+  <td><div class="progress"><div class="progress-fill${x.p>20?' full':''}" style="width:${x.p*3}%"></div></div></td></tr>`
+).join('');
+
+// latency
+const LD = [
+  {m:'llama3:70b',p50:1840,p95:4200,p99:12300},
+  {m:'qwen2:72b',p50:2100,p95:5100,p99:14200},
+  {m:'codellama:34b',p50:980,p95:2800,p99:7600},
+  {m:'deepseek-coder:33b',p50:920,p95:2600,p99:7100},
+  {m:'mistral:7b',p50:410,p95:1200,p99:3400},
+  {m:'gemma2:9b',p50:530,p95:1400,p99:3800},
+];
+const fm = v => v>=1000?(v/1000).toFixed(1)+'s':v+'ms';
+document.getElementById('latency').innerHTML = LD.map(x =>
+  `<tr><td>${x.m}</td><td class="num">${fm(x.p50)}</td><td class="num">${fm(x.p95)}</td><td class="num">${fm(x.p99)}</td></tr>`
+).join('');
+
+// tokens
+const TD = [
+  {m:'llama3:70b',a:42.3,p:68.1,t:'4.2M'},
+  {m:'qwen2:72b',a:38.7,p:61.4,t:'3.1M'},
+  {m:'codellama:34b',a:55.2,p:82.0,t:'1.9M'},
+  {m:'deepseek-coder:33b',a:51.8,p:79.3,t:'1.4M'},
+  {m:'mistral:7b',a:72.4,p:104.2,t:'890K'},
+  {m:'gemma2:9b',a:64.1,p:91.7,t:'620K'},
+];
+document.getElementById('tokens').innerHTML = TD.map(x =>
+  `<tr><td>${x.m}</td><td class="num">${x.a}</td><td class="num">${x.p}</td><td class="num">${x.t}</td></tr>`
+).join('');
+
+// matrix
+const ME = ['/generate','/chat','/embeddings','/pull'];
+const MS = ['200','429','500','408'];
+const MD = [
+  ['/generate',14200,180,42,8],
+  ['/chat',8400,95,28,3],
+  ['/embeddings',2100,22,5,0],
+  ['/pull',190,26,248,0],
+];
+let mh = '<thead><tr><th></th>'+MS.map(s=>`<th>${s}</th>`).join('')+'</tr></thead><tbody>';
+MD.forEach(row => {
+  mh += `<tr><td style="text-align:left">${row[0]}</td>`;
+  for (let i = 1; i < row.length; i++) {
+    const cls = row[i]===0?'zero':(row[i]>1000?'big':'');
+    mh += `<td class="${cls} num">${row[i].toLocaleString()}</td>`;
+  }
+  mh += '</tr>';
+});
+mh += '</tbody>';
+document.getElementById('matrix').innerHTML = mh;
+
+// system bars
+const sysData = [
+  {label:'GPU VRAM',pct:75.8,detail:'18.2 / 24.0 GB'},
+  {label:'CPU',pct:34,detail:'34% across 8 cores'},
+  {label:'RAM',pct:38.7,detail:'12.4 / 32 GB'},
+  {label:'Disk',pct:62,detail:'4.1 / 6.6 GB models'},
+  {label:'Conns',pct:0,detail:'7 active / 4 queued'},
+];
+document.getElementById('sys').innerHTML = sysData.map(s =>
+  `<div class="sysbar-row">
+    <div class="sysbar-label">${s.label}</div>
+    <div class="progress"><div class="progress-fill" style="width:${s.pct}%"></div></div>
+    <div class="sysbar-val">${s.detail}</div>
+  </div>`
+).join('');
+
+// logs
+const logs = [
+  {t:'14:32:01',l:'INFO',m:'model llama3:70b loaded in 3.2s (4.1GB VRAM)'},
+  {t:'14:31:44',l:'INFO',m:'request /api/chat → 200 (1.84s) tokens: 412/891'},
+  {t:'14:31:22',l:'WARN',m:'rate limit triggered for 192.168.1.42 (429)'},
+  {t:'14:30:58',l:'INFO',m:'model qwen2:72b evicted from cache (LRU)'},
+  {t:'14:30:33',l:'INFO',m:'GPU memory: 18.2/24.0 GB used (75.8%)'},
+  {t:'14:30:01',l:'WARN',m:'request timeout after 120s (model: codellama:34b)'},
+  {t:'14:29:48',l:'INFO',m:'model deepseek-coder:33b loaded in 2.8s'},
+  {t:'14:29:10',l:'ERR',m:'model mistral:7b inference failed: OOM'},
+  {t:'14:28:55',l:'INFO',m:'healthcheck: all endpoints OK'},
+  {t:'14:28:30',l:'INFO',m:'GC collected 124MB, heap now 892MB'},
+];
+document.getElementById('logs').innerHTML = logs.map(l =>
+  `<div class="log-line"><span class="ts">${l.t}</span> <span class="lvl">[${l.l}]</span> ${l.m}</div>`
+).join('');
+</script>
+</body>
+</html>

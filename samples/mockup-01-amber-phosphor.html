@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ollama-metrics // amber phosphor</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap');
+
+:root {
+  --amber: #ffb000;
+  --amber-dim: #b37a00;
+  --amber-bright: #ffc940;
+  --bg: #0a0a00;
+  --bg-panel: #121208;
+  --bg-row: #0e0e06;
+  --border: #3a3a10;
+  --text: #ccb040;
+  --text-dim: #665c20;
+  --ok: #80cc00;
+  --err: #ff4040;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--amber);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 8px;
+  min-height: 100vh;
+}
+
+/* CRT scanline overlay */
+body::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(255, 176, 0, 0.03) 2px,
+    rgba(255, 176, 0, 0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.terminal {
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.header {
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  margin-bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg-panel);
+}
+
+.header-left { display: flex; align-items: center; gap: 16px; }
+.header-title { font-weight: 700; font-size: 14px; letter-spacing: 2px; }
+.header-ver { color: var(--text-dim); font-size: 10px; }
+
+.status-dot {
+  width: 8px; height: 8px;
+  background: var(--ok);
+  border-radius: 50%;
+  display: inline-block;
+  animation: blink 2s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.header-right { display: flex; align-items: center; gap: 16px; font-size: 11px; color: var(--text-dim); }
+.header-right .ts { color: var(--amber-dim); }
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.kpi {
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  background: var(--bg-panel);
+}
+
+.kpi-label {
+  font-size: 10px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 2px;
+}
+
+.kpi-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--amber-bright);
+}
+
+.kpi-sub { font-size: 10px; color: var(--text-dim); }
+
+.panel {
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  margin-bottom: 4px;
+}
+
+.panel-header {
+  border-bottom: 1px solid var(--border);
+  padding: 4px 10px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  display: flex;
+  justify-content: space-between;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+table { width: 100%; border-collapse: collapse; }
+th {
+  text-align: left;
+  padding: 4px 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+  white-space: nowrap;
+}
+td {
+  padding: 3px 8px;
+  font-size: 11px;
+  border-bottom: 1px dashed rgba(58, 58, 16, 0.5);
+  white-space: nowrap;
+}
+tr:hover td { background: rgba(255, 176, 0, 0.05); }
+
+.bar-track {
+  background: var(--bg);
+  height: 10px;
+  width: 100%;
+  position: relative;
+  border: 1px solid var(--border);
+}
+
+.bar-fill {
+  height: 100%;
+  background: var(--amber-dim);
+  position: relative;
+}
+
+.bar-fill::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 2px;
+  background: var(--amber-bright);
+}
+
+.tag {
+  display: inline-block;
+  padding: 1px 5px;
+  font-size: 9px;
+  border-radius: 2px;
+}
+
+.tag-ok { background: rgba(128, 204, 0, 0.2); color: var(--ok); border: 1px solid rgba(128, 204, 0, 0.3); }
+.tag-err { background: rgba(255, 64, 64, 0.2); color: var(--err); border: 1px solid rgba(255, 64, 64, 0.3); }
+
+.log-line {
+  padding: 2px 8px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.log-line .log-ts { color: var(--amber-dim); }
+.log-line .log-lvl-info { color: var(--ok); }
+.log-line .log-lvl-warn { color: var(--amber-bright); }
+
+.cell-response {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
+}
+
+.matrix-cell {
+  padding: 4px 6px;
+  text-align: center;
+  font-size: 10px;
+  border: 1px solid var(--border);
+}
+
+.matrix-cell.ok { color: var(--ok); background: rgba(128, 204, 0, 0.08); }
+.matrix-cell.err { color: var(--err); background: rgba(255, 64, 64, 0.08); }
+</style>
+</head>
+<body>
+<div class="terminal">
+
+  <!-- header -->
+  <div class="header">
+    <div class="header-left">
+      <span class="header-title">▸ ollama-metrics</span>
+      <span class="header-ver">v0.3.1</span>
+      <span class="status-dot"></span>
+      <span style="font-size:11px">ONLINE</span>
+    </div>
+    <div class="header-right">
+      <span>uptime: 14d 6h 32m</span>
+      <span class="ts" id="clock"></span>
+    </div>
+  </div>
+
+  <!-- KPI row -->
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-label">Total Requests</div>
+      <div class="kpi-value">24,891</div>
+      <div class="kpi-sub">+1,247 today</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Success Rate</div>
+      <div class="kpi-value">98.7%</div>
+      <div class="kpi-sub">323 failures</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Latency</div>
+      <div class="kpi-value">1.84s</div>
+      <div class="kpi-sub">p99: 12.3s</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Active Now</div>
+      <div class="kpi-value">7</div>
+      <div class="kpi-sub">concurrency: 4</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Tokens/Req</div>
+      <div class="kpi-value">847</div>
+      <div class="kpi-sub">in:214 out:633</div>
+    </div>
+  </div>
+
+  <!-- live request feed -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>▸ live request feed</span>
+      <span>showing last 8 of 7 active</span>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Model</th>
+          <th>Endpoint</th>
+          <th>Latency</th>
+          <th>Tokens (out)</th>
+          <th>tok/s</th>
+          <th>Load</th>
+          <th>Prompt</th>
+          <th>Eval</th>
+          <th>Status</th>
+          <th>Response</th>
+        </tr>
+      </thead>
+      <tbody id="feed-body">
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <!-- middle row -->
+  <div class="grid-3">
+    <!-- model usage -->
+    <div class="panel">
+      <div class="panel-header"><span>▸ model usage</span><span>last 24h</span></div>
+      <table>
+        <thead><tr><th>Model</th><th>Calls</th><th>Share</th><th></th></tr></thead>
+        <tbody id="model-usage-body"></tbody>
+      </table>
+    </div>
+    <!-- latency by model -->
+    <div class="panel">
+      <div class="panel-header"><span>▸ latency by model</span><span>ms</span></div>
+      <table>
+        <thead><tr><th>Model</th><th>p50</th><th>p95</th><th>p99</th><th></th></tr></thead>
+        <tbody id="latency-body"></tbody>
+      </table>
+    </div>
+    <!-- token gen stats -->
+    <div class="panel">
+      <div class="panel-header"><span>▸ token generation</span><span>tok/s</span></div>
+      <table>
+        <thead><tr><th>Model</th><th>Avg tok/s</th><th>Peak</th><th>Total tokens</th></tr></thead>
+        <tbody id="token-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- bottom row -->
+  <div class="grid-2">
+    <!-- endpoint & status matrix -->
+    <div class="panel">
+      <div class="panel-header"><span>▸ endpoint × status matrix</span></div>
+      <table id="matrix-table">
+      </table>
+    </div>
+    <!-- system logs -->
+    <div class="panel">
+      <div class="panel-header"><span>▸ system logs</span><span>tail</span></div>
+      <div id="logs-body" style="max-height:160px;overflow-y:auto"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// clock
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toISOString().replace('T',' ').slice(0,19) + ' UTC';
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// sample data
+const models = ['llama3:70b','codellama:34b','mistral:7b','gemma2:9b','qwen2:72b','deepseek-coder:33b'];
+const endpoints = ['/api/generate','/api/chat','/api/embeddings','/api/pull'];
+const statuses = ['200','200','200','200','200','200','200','429','500','408'];
+const responses = [
+  'The quick brown fox jumps over...',
+  'def fibonacci(n):\n    a, b = 0...',
+  'Based on the analysis, the key...',
+  '```python\nimport numpy as np\n...',
+  'The answer is 42. To elaborate...',
+  'Certainly! Here is the implement...',
+];
+
+// live feed
+const feedData = [];
+for (let i = 0; i < 10; i++) {
+  const m = models[Math.floor(Math.random()*models.length)];
+  const e = endpoints[Math.floor(Math.random()*endpoints.length)];
+  const s = statuses[Math.floor(Math.random()*statuses.length)];
+  const outTok = 200 + Math.floor(Math.random()*800);
+  const tokPerS = (20 + Math.random()*60).toFixed(1);
+  const loadMs = Math.floor(Math.random()*300);
+  const promptMs = Math.floor(Math.random()*200);
+  const evalMs = Math.floor(Math.random()*3000);
+  const lat = (loadMs + promptMs + evalMs);
+  const h = 14 - i;
+  const m2 = 32 - i*3;
+  feedData.push({
+    time: `${String(h).padStart(2,'0')}:${String(m2<0?60+m2:m2).padStart(2,'0')}:${String(Math.floor(Math.random()*60)).padStart(2,'0')}`,
+    model: m,
+    endpoint: e,
+    latency: lat < 1000 ? lat+'ms' : (lat/1000).toFixed(2)+'s',
+    out: outTok,
+    tokPerS,
+    load: loadMs+'ms',
+    prompt: promptMs+'ms',
+    eval: evalMs+'ms',
+    status: s,
+    response: responses[Math.floor(Math.random()*responses.length)]
+  });
+}
+
+let feedHtml = '';
+feedData.forEach(r => {
+  const tagClass = r.status.startsWith('2') ? 'tag-ok' : 'tag-err';
+  feedHtml += `<tr>
+    <td>${r.time}</td><td>${r.model}</td><td>${r.endpoint}</td>
+    <td>${r.latency}</td><td>${r.out}</td><td>${r.tokPerS}</td>
+    <td>${r.load}</td><td>${r.prompt}</td><td>${r.eval}</td>
+    <td><span class="tag ${tagClass}">${r.status}</span></td>
+    <td class="cell-response">${r.response}</td>
+  </tr>`;
+});
+document.getElementById('feed-body').innerHTML = feedHtml;
+
+// model usage
+const modelUsage = [
+  { model: 'llama3:70b', calls: 8421, pct: 34 },
+  { model: 'qwen2:72b', calls: 6104, pct: 25 },
+  { model: 'codellama:34b', calls: 4032, pct: 16 },
+  { model: 'deepseek-coder:33b', calls: 2891, pct: 12 },
+  { model: 'mistral:7b', calls: 2110, pct: 8 },
+  { model: 'gemma2:9b', calls: 1333, pct: 5 },
+];
+let muHtml = '';
+modelUsage.forEach(m => {
+  muHtml += `<tr><td>${m.model}</td><td>${m.calls.toLocaleString()}</td>
+  <td><div class="bar-track"><div class="bar-fill" style="width:${m.pct}%"></div></div></td>
+  <td>${m.pct}%</td></tr>`;
+});
+document.getElementById('model-usage-body').innerHTML = muHtml;
+
+// latency by model
+const latData = [
+  { model: 'llama3:70b', p50: 1840, p95: 4200, p99: 12300 },
+  { model: 'qwen2:72b', p50: 2100, p95: 5100, p99: 14200 },
+  { model: 'codellama:34b', p50: 980, p95: 2800, p99: 7600 },
+  { model: 'deepseek-coder:33b', p50: 920, p95: 2600, p99: 7100 },
+  { model: 'mistral:7b', p50: 410, p95: 1200, p99: 3400 },
+  { model: 'gemma2:9b', p50: 530, p95: 1400, p99: 3800 },
+];
+let latHtml = '';
+latData.forEach(l => {
+  const maxMs = 15000;
+  latHtml += `<tr>
+    <td>${l.model}</td>
+    <td>${l.p50 >= 1000 ? (l.p50/1000).toFixed(1)+'s' : l.p50+'ms'}</td>
+    <td>${l.p95 >= 1000 ? (l.p95/1000).toFixed(1)+'s' : l.p95+'ms'}</td>
+    <td>${l.p99 >= 1000 ? (l.p99/1000).toFixed(1)+'s' : l.p99+'ms'}</td>
+    <td><div class="bar-track"><div class="bar-fill" style="width:${Math.min((l.p95/maxMs)*100,100)}%"></div></div></td>
+  </tr>`;
+});
+document.getElementById('latency-body').innerHTML = latHtml;
+
+// token gen stats
+const tokData = [
+  { model: 'llama3:70b', avg: 42.3, peak: 68.1, total: '4.2M' },
+  { model: 'qwen2:72b', avg: 38.7, peak: 61.4, total: '3.1M' },
+  { model: 'codellama:34b', avg: 55.2, peak: 82.0, total: '1.9M' },
+  { model: 'deepseek-coder:33b', avg: 51.8, peak: 79.3, total: '1.4M' },
+  { model: 'mistral:7b', avg: 72.4, peak: 104.2, total: '890K' },
+  { model: 'gemma2:9b', avg: 64.1, peak: 91.7, total: '620K' },
+];
+let tokHtml = '';
+tokData.forEach(t => {
+  tokHtml += `<tr><td>${t.model}</td><td>${t.avg}</td><td>${t.peak}</td><td>${t.total}</td></tr>`;
+});
+document.getElementById('token-body').innerHTML = tokHtml;
+
+// endpoint × status matrix
+const matrixEndpoints = ['/generate','/chat','/embeddings','/pull'];
+const matrixStatuses = ['200','429','500','408'];
+const matrixData = [
+  ['/generate',  14200, 180, 42, 8],
+  ['/chat',      8400,  95, 28, 3],
+  ['/embeddings', 2100, 22, 5, 0],
+  ['/pull',       190,  26,248, 0],
+];
+let matHtml = '<thead><tr><th></th>';
+matrixStatuses.forEach(s => matHtml += `<th>${s}</th>`);
+matHtml += '</tr></thead><tbody>';
+matrixData.forEach(row => {
+  matHtml += `<tr><td>${row[0]}</td>`;
+  for (let i = 1; i < row.length; i++) {
+    const cls = matrixStatuses[i-1] === '200' ? 'ok' : (row[i] > 50 ? 'err' : '');
+    matHtml += `<td class="matrix-cell ${cls}">${row[i].toLocaleString()}</td>`;
+  }
+  matHtml += '</tr>';
+});
+matHtml += '</tbody>';
+document.getElementById('matrix-table').innerHTML = matHtml;
+
+// system logs
+const logLines = [
+  { ts: '14:32:01', lvl: 'INFO', msg: 'model llama3:70b loaded in 3.2s (4.1GB VRAM)' },
+  { ts: '14:31:44', lvl: 'INFO', msg: 'request /api/chat → 200 (1.84s) tokens: 412/891' },
+  { ts: '14:31:22', lvl: 'WARN', msg: 'rate limit triggered for 192.168.1.42 (429)' },
+  { ts: '14:30:58', lvl: 'INFO', msg: 'model qwen2:72b evicted from cache (LRU)' },
+  { ts: '14:30:33', lvl: 'INFO', msg: 'GPU memory: 18.2/24.0 GB used (75.8%)' },
+  { ts: '14:30:01', lvl: 'WARN', msg: 'request timeout after 120s (model: codellama:34b)' },
+  { ts: '14:29:48', lvl: 'INFO', msg: 'model deepseek-coder:33b loaded in 2.8s' },
+  { ts: '14:29:10', lvl: 'ERR', msg: 'model mistral:7b inference failed: OOM' },
+  { ts: '14:28:55', lvl: 'INFO', msg: 'healthcheck: all endpoints OK' },
+  { ts: '14:28:30', lvl: 'INFO', msg: 'GC collected 124MB, heap now 892MB' },
+];
+let logHtml = '';
+logLines.forEach(l => {
+  const lvlClass = l.lvl === 'INFO' ? 'log-lvl-info' : (l.lvl === 'WARN' ? 'log-lvl-warn' : '');
+  logHtml += `<div class="log-line"><span class="log-ts">${l.ts}</span> <span class="${lvlClass}">[${l.lvl}]</span> ${l.msg}</div>`;
+});
+document.getElementById('logs-body').innerHTML = logHtml;
+</script>
+</body>
+</html>
