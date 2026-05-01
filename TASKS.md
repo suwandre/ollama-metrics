@@ -8,7 +8,7 @@
 - [x] TASK-08: Build live request feed table
 - [x] TASK-09: Build model usage breakdown panel
 - [x] TASK-10: Build latency by model panel
-- [ ] TASK-11: Build token generation stats panel
+- [x] TASK-11: Build token generation stats panel
 - [ ] TASK-12: Build endpoint & status matrix panel
 - [ ] TASK-13: Build system snapshot header bar
 - [ ] TASK-14: Add refresh button + polling indicator
