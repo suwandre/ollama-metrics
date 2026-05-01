@@ -1,11 +1,5 @@
 import { MetricsData } from "@/hooks/use-metrics"
 
-interface TokenStatsProps {
-  avgTokens: number | null | undefined
-  tps: number | null | undefined
-  total: number | null | undefined
-}
-
 function StatRow({
   label,
   value,

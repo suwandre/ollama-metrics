@@ -35,7 +35,7 @@ export interface UseMetricsReturn {
   togglePolling: () => void
 }
 
-export function useMetrics(intervalMs = 5000): UseMetricsReturn {
+export function useMetrics(intervalMs = 2000): UseMetricsReturn {
   const [data, setData] = useState<MetricsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -67,7 +67,8 @@ export function useMetrics(intervalMs = 5000): UseMetricsReturn {
 
   useEffect(() => {
     if (!isPolling) return
-    fetchMetrics()
+    const id = setTimeout(() => fetchMetrics(), 0)
+    return () => clearTimeout(id)
   }, [tick, isPolling, fetchMetrics])
 
   useEffect(() => {

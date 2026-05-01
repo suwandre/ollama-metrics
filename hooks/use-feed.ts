@@ -1,20 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
-export interface FeedRow {
-  id: number
-  timestamp: string
-  method: string
-  path: string
-  model: string | null
-  status_code: number | null
-  latency_ms: number | null
-  tokens_out: number | null
-  tokens_per_sec: number | null
-  duration_load_ms: number | null
-  duration_prompt_ms: number | null
-  duration_eval_ms: number | null
-  response_preview: string | null
-}
+import { FeedRow } from "@/lib/types"
 
 export interface UseFeedReturn {
   data: FeedRow[]
@@ -58,7 +44,8 @@ export function useFeed(intervalMs = 2000): UseFeedReturn {
 
   useEffect(() => {
     if (!isPolling) return
-    fetchFeed()
+    const id = setTimeout(() => fetchFeed(), 0)
+    return () => clearTimeout(id)
   }, [tick, isPolling, fetchFeed])
 
   useEffect(() => {

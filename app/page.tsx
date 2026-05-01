@@ -1,3 +1,5 @@
+"use client"
+
 import { EndpointStatusMatrix } from "@/components/endpoint-status-matrix"
 import { FeedTable } from "@/components/feed-table"
 import { KpiCards } from "@/components/kpi-cards"

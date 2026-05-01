@@ -36,6 +36,13 @@ export function getDb(): Database.Database {
   return _db
 }
 
+process.once('beforeExit', () => {
+  if (_db) {
+    _db.close()
+    _db = null
+  }
+})
+
 export const db = new Proxy({} as Database.Database, {
   get(_, prop: string | symbol) {
     return getDb()[prop as keyof Database.Database]

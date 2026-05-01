@@ -1,4 +1,4 @@
-import { FeedRow } from "@/hooks/use-feed"
+import { FeedRow } from "@/lib/types"
 
 interface FeedTableProps {
   rows: FeedRow[]
@@ -11,7 +11,6 @@ function fmtTime(ts: string): string {
 
 function fmtNum(n: number | null): string {
   if (n == null) return "-"
-  if (n >= 1000) return `${Math.round(n / 1000)}k`
   return Math.round(n).toString()
 }
 

@@ -15,6 +15,7 @@ function persistMetrics(data: {
   durationPromptMs?: number;
   durationEvalMs?: number;
   responsePreview?: string;
+  errorMessage?: string;
 }) {
   try {
     const stmt = db.prepare(`
@@ -22,8 +23,9 @@ function persistMetrics(data: {
         method, path, model, status_code, latency_ms,
         tokens_in, tokens_out, tokens_per_sec,
         duration_load_ms, duration_prompt_ms, duration_eval_ms,
+        error_message,
         response_preview
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       data.method,
@@ -37,6 +39,7 @@ function persistMetrics(data: {
       data.durationLoadMs ?? null,
       data.durationPromptMs ?? null,
       data.durationEvalMs ?? null,
+      data.errorMessage ?? null,
       data.responsePreview ?? null
     );
   } catch (err) {
@@ -44,10 +47,15 @@ function persistMetrics(data: {
   }
 }
 
+function hasMetricField(json: Record<string, unknown>): boolean {
+  const keys = ["tokens_evaluated", "total_duration", "prompt_eval_count", "eval_count", "eval_duration"];
+  return keys.some((k) => json[k] != null);
+}
+
 function tryExtractMetrics(text: string): Record<string, unknown> | null {
   try {
     const json = JSON.parse(text);
-    if (json.model != null) return json;
+    if (json.model != null && hasMetricField(json)) return json;
   } catch {
     // Not plain JSON
   }
@@ -58,13 +66,25 @@ function tryExtractMetrics(text: string): Record<string, unknown> | null {
     if (!line) continue;
     try {
       const json = JSON.parse(line);
-      if (json.model != null) return json;
+      if (json.model != null && hasMetricField(json)) return json;
     } catch {
       // ignore
     }
   }
 
   return null;
+}
+
+function tryExtractErrorMessage(text: string): string | undefined {
+  if (!text) return undefined;
+  try {
+    const json = JSON.parse(text);
+    if (typeof json.error === "string") return json.error;
+    if (typeof json.message === "string") return json.message;
+  } catch {
+    // ignore
+  }
+  return undefined;
 }
 
 async function proxy(
@@ -89,22 +109,24 @@ async function proxy(
   try {
     console.log(`[proxy] ${request.method} ${url.toString()}`);
 
+    const body = ['GET', 'HEAD', 'OPTIONS'].includes(request.method) ? undefined : request.body;
+
     const upstreamRes = await fetch(url, {
       method: request.method,
       headers,
-      body: request.body,
-      // @ts-expect-error - duplex option required for streaming bodies
-      duplex: "half",
+      body,
     });
 
     const statusCode = upstreamRes.status;
-    const bodyBuffer = upstreamRes.body
-      ? await upstreamRes.arrayBuffer()
-      : null;
-    const bodyText = bodyBuffer ? new TextDecoder().decode(bodyBuffer) : "";
 
-    const json = tryExtractMetrics(bodyText);
+    // Clone the response so we can read the body for metrics extraction
+    // while still streaming the original body back to the client
+    const clonedRes = upstreamRes.clone();
+    const clonedBody = await clonedRes.text();
+
+    const json = tryExtractMetrics(clonedBody);
     const latencyMs = Math.round(performance.now() - startTime);
+    const errorMessage = statusCode >= 400 ? tryExtractErrorMessage(clonedBody) : undefined;
 
     if (json) {
       const evalCount = typeof json.eval_count === "number" ? json.eval_count : 0;
@@ -135,7 +157,8 @@ async function proxy(
             : undefined,
         durationEvalMs:
           evalDurationNs ? Math.round(evalDurationNs / 1e6) : undefined,
-        responsePreview: bodyText.slice(0, 80),
+        errorMessage,
+        responsePreview: clonedBody.slice(0, 80),
       });
     } else {
       persistMetrics({
@@ -143,11 +166,12 @@ async function proxy(
         path: "/" + path,
         statusCode,
         latencyMs,
-        responsePreview: bodyText.slice(0, 80),
+        errorMessage,
+        responsePreview: clonedBody.slice(0, 80),
       });
     }
 
-    return new Response(bodyBuffer, {
+    return new Response(upstreamRes.body, {
       status: upstreamRes.status,
       statusText: upstreamRes.statusText,
       headers: upstreamRes.headers,
